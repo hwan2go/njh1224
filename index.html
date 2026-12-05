@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>방명록</title>
+  <style>
+    /* 3단계(디자인)에서 채운다 */
+  </style>
+</head>
+<body>
+  <main>
+    <h1>방명록</h1>
+
+    <form id="guestbook-form">
+      <p>
+        <label for="name">이름</label>
+        <input type="text" id="name" name="name" autocomplete="name">
+      </p>
+      <p>
+        <label for="message">한마디</label>
+        <textarea id="message" name="message" rows="3"></textarea>
+      </p>
+      <button type="submit">남기기</button>
+    </form>
+
+    <section>
+      <h2>남긴 글</h2>
+      <ul id="entry-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    // 2단계(기능)에서 Supabase 연결과 저장·목록 기능을 넣는다.
+    // 지금은 [남기기]를 눌러도 페이지가 새로고침되지 않게만 한다.
+    document.getElementById('guestbook-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+    });
+  </script>
+</body>
+</html>
