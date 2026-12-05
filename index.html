@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>방명록</title>
   <style>
-    /* 3단계(디자인)에서 채운다 */
+    /* 나머지 디자인은 3단계에서 채운다 */
+    /* 입력한 줄바꿈과 공백을 글자 그대로 보여 준다 */
+    .entry-name, .entry-message { white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -21,7 +23,8 @@
         <label for="message">한마디</label>
         <textarea id="message" name="message" rows="3"></textarea>
       </p>
-      <button type="submit">남기기</button>
+      <button type="submit" id="submit-button" disabled>남기기</button>
+      <p id="status" role="status"></p>
     </form>
 
     <section>
@@ -31,11 +34,95 @@
   </main>
 
   <script>
-    // 2단계(기능)에서 Supabase 연결과 저장·목록 기능을 넣는다.
-    // 지금은 [남기기]를 눌러도 페이지가 새로고침되지 않게만 한다.
-    document.getElementById('guestbook-form').addEventListener('submit', (event) => {
+    // 공개 키(publishable)만 넣는다. 비밀 키(secret)는 절대 넣지 않는다.
+    const SUPABASE_URL = 'https://xalddaxeoyrwtgjlpvey.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_sCE7kkeyjUAeYhEgqQANjQ_E1RRT58j';
+    const TABLE_URL = SUPABASE_URL + '/rest/v1/guestbook';
+    const COLUMNS = 'id,name,message,created_at';
+
+    const form = document.getElementById('guestbook-form');
+    const nameInput = document.getElementById('name');
+    const messageInput = document.getElementById('message');
+    const submitButton = document.getElementById('submit-button');
+    const statusText = document.getElementById('status');
+    const list = document.getElementById('entry-list');
+
+    async function request(query, options = {}) {
+      const response = await fetch(TABLE_URL + query, {
+        ...options,
+        cache: 'no-store',
+        headers: { apikey: SUPABASE_KEY, ...options.headers },
+      });
+      if (!response.ok) {
+        throw new Error('요청 실패: ' + response.status);
+      }
+      return response.json();
+    }
+
+    // 입력값은 textContent로만 넣어 HTML로 해석되지 않게 한다.
+    function createEntry(entry) {
+      const item = document.createElement('li');
+
+      const name = document.createElement('strong');
+      name.className = 'entry-name';
+      name.textContent = entry.name;
+
+      const time = document.createElement('time');
+      time.dateTime = entry.created_at;
+      time.textContent = new Date(entry.created_at).toLocaleString('ko-KR');
+
+      const message = document.createElement('p');
+      message.className = 'entry-message';
+      message.textContent = entry.message;
+
+      item.append(name, ' ', time, message);
+      return item;
+    }
+
+    async function loadEntries() {
+      statusText.textContent = '';
+      try {
+        const entries = await request('?select=' + COLUMNS + '&order=created_at.desc,id.desc');
+        list.replaceChildren(...entries.map(createEntry));
+      } catch (error) {
+        console.error(error);
+        statusText.textContent = '목록을 불러오지 못했습니다. 새로고침해 주세요.';
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (submitButton.disabled) return;
+
+      const name = nameInput.value;
+      const message = messageInput.value;
+      if (!name.trim() || !message.trim()) {
+        statusText.textContent = '이름과 한마디를 모두 써 주세요.';
+        (name.trim() ? messageInput : nameInput).focus();
+        return;
+      }
+
+      submitButton.disabled = true;
+      statusText.textContent = '';
+      try {
+        const [saved] = await request('?select=' + COLUMNS, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+          body: JSON.stringify({ name, message }),
+        });
+        list.prepend(createEntry(saved));
+        form.reset();
+      } catch (error) {
+        console.error(error);
+        statusText.textContent = '저장하지 못했습니다. 잠시 후 다시 눌러 주세요.';
+      } finally {
+        submitButton.disabled = false;
+      }
     });
+
+    loadEntries();
   </script>
 </body>
 </html>
